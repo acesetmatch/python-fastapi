@@ -9,7 +9,8 @@ import shutil
 app = FastAPI()
 
 # Ensure the uploads directory exists
-os.makedirs("uploads", exist_ok=True)
+uploads_dir = "uploads"
+os.makedirs(uploads_dir, exist_ok=True)
 
 @app.on_event("startup")
 def on_startup():
@@ -23,7 +24,8 @@ async def root():
 async def upload_image(file: UploadFile = File(...), session: Session = Depends(get_session)):
     try:
         contents = file.file.read()
-        file_location = f"uploads/{file.filename}"
+
+        file_location = os.path.join(uploads_dir, file.filename)
         with open(file.filename, 'wb') as f:
             f.write(contents)
 

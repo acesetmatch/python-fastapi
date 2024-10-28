@@ -1,14 +1,18 @@
 from typing import Annotated
-
+from pydantic import BaseModel, constr
 from fastapi import Depends, FastAPI, HTTPException, Query
-from sqlmodel import Field, Session, SQLModel, create_engine, select
+from sqlmodel import Field, Session, SQLModel, create_engine, select , Column, LargeBinary
 
+# Pydantic model
+class ImageUpload(BaseModel):
+    filename: str
+    image_data: bytes  # Assume this will be passed if necessary (could be optional)
 
-# Create SQLite database
+# DB Model
 class Image(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     filename: str = Field(index = True)
-    file_location: str
+    image_data: bytes = Field(sa_column=Column(LargeBinary)) 
 
 sqlite_file_name = "database.db"
 sqlite_url = f"sqlite:///{sqlite_file_name}"

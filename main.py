@@ -2,15 +2,12 @@ from typing import Annotated
 import os
 from fastapi import FastAPI, HTTPException, File, UploadFile, Depends
 from sqlmodel import Field, Session, SQLModel, create_engine, select
-from database import Image, create_db_and_tables, get_session
+from database import Image, ImageUpload, create_db_and_tables, get_session
+import base64
 
 import shutil
 
 app = FastAPI()
-
-# Ensure the uploads directory exists
-uploads_dir = "uploads"
-os.makedirs(uploads_dir, exist_ok=True)
 
 @app.on_event("startup")
 def on_startup():
@@ -23,28 +20,28 @@ async def root():
 @app.post("/upload/")
 async def upload_image(file: UploadFile = File(...), session: Session = Depends(get_session)):
     try:
-        contents = file.file.read()
+        contents = await file.read()
 
-        file_location = os.path.join(uploads_dir, file.filename)
-        with open(file.filename, 'wb') as f:
-            f.write(contents)
+        image_data = ImageUpload(filename=file.filename, image_data=contents)
+
+        # Check if the image with the same filename already exists
+        existing_image = session.exec(select(Image).where(Image.filename == file.filename)).first()
+        if existing_image:
+            raise HTTPException(status_code=400, detail="Image with this filename already exists")
+        
 
         # Store metadata in the database
-        image_record = Image(filename=file.filename, file_location=file_location)
+        image_record = Image(filename=image_data.filename, image_data=image_data.image_data)
         session.add(image_record)
-        session.commit()
+        session.commit() 
         session.refresh(image_record)
 
-    except Exception:
-        return {"message": "There was an error uploading the file"}
+        image_data_base64 = base64.b64encode(image_record.image_data).decode('utf-8')
+
+        return {"id": image_record.id, "filename": image_record.filename, "image_data": image_data_base64}
+
+    except Exception as e:
+        return {"message": "There was an error uploading the file", "error": str(e)}
     finally:
         file.file.close()
-        
-    return {"message": f"Successfuly uploaded {file.filename}"}
 
-# Refactored function to fetch image metadata
-def fetch_image_metadata(image_id: int, session: Session):
-    image_record = session.get(Image, image_id)
-    if not image_record:
-        raise HTTPException(status_code=404, detail="Image not found")
-    return image_record

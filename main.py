@@ -3,6 +3,7 @@ import os
 from fastapi import FastAPI, HTTPException, File, UploadFile, Depends
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 from database import Image, ImageUpload, create_db_and_tables, get_session
+from face_detection import face_detect
 import base64
 
 import shutil
@@ -38,10 +39,43 @@ async def upload_image(file: UploadFile = File(...), session: Session = Depends(
 
         image_data_base64 = base64.b64encode(image_record.image_data).decode('utf-8')
 
-        return {"id": image_record.id, "filename": image_record.filename, "image_data": image_data_base64}
+        image_data_bounding_box = face_detect(image_record.image_data)
+
+        return {"id": image_record.id, "filename": image_record.filename, "image_data": image_data_base64, "image_data_bounding_box": image_data_bounding_box}
 
     except Exception as e:
         return {"message": "There was an error uploading the file", "error": str(e)}
     finally:
         file.file.close()
 
+@app.get("/image/{filename}")
+async def get_image():
+    # Load and process the image
+    img = cv2.imread('path_to_your_image.jpg', cv2.IMREAD_GRAYSCALE)
+    img_rgb = cv2.cvtColor(img, cv2.COLOR_GRAY2RGB)
+
+    # Create a matplotlib figure
+    plt.figure(figsize=(10, 5))
+    plt.imshow(img_rgb)
+    plt.axis('off')
+
+    # Save the figure to a BytesIO buffer
+    buf = BytesIO()
+    plt.savefig(buf, format="png")
+    buf.seek(0)
+    plt.close()
+
+    # Return the image as a response
+    return Response(content=buf.getvalue(), media_type="image/png")
+
+
+async def get_image(filename: str, session: Session = Depends(get_session)):
+    # Query the image by filename
+    image_record = session.exec(select(Image).where(Image.filename == filename)).first()
+    
+    if image_record is None:
+        # If no record is found, raise an HTTP 404 error
+        raise HTTPException(status_code=404, detail="Image not found")
+    
+    # Return the image data as a response with the appropriate media type
+    return image_record

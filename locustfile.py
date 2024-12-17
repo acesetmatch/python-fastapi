@@ -10,7 +10,7 @@ IMAGE_WITHOUT_FACE_PATH = "test_without_face.png"
 UPLOAD_WITH_FACE_NAME="upload with face"
 UPLOAD_WITHOUT_FACE_NAME="upload without face"
 
-class FaceDetectAPILoadTest(HttpUser):
+class APILoadTest(HttpUser):
     wait_time = between(1, 5)  # Time in seconds between tasks
 
     def generate_unique_filename(self, original_filename):
@@ -36,7 +36,7 @@ class FaceDetectAPILoadTest(HttpUser):
     def test_root_endpoint(self):
         self.client.get("/")
 
-    @task(1)
+    @task # execute this task with a weight of 1.
     def test_upload_image_endpoint_with_face(self):
         response = self.upload_image(IMAGE_WITH_FACE_PATH, UPLOAD_WITH_FACE_NAME)
 
@@ -47,16 +47,16 @@ class FaceDetectAPILoadTest(HttpUser):
         else:
             print(f"Failed to upload image: {response.status_code}")
     
-    # @task(1)
-    # def test_upload_image_endpoint_without_face(self):
-    #     response = self.upload_image(IMAGE_WITHOUT_FACE_PATH, UPLOAD_WITHOUT_FACE_NAME)
+    @task # execute this task with a weight of 1.
+    def test_upload_image_endpoint_without_face(self):
+        response = self.upload_image(IMAGE_WITHOUT_FACE_PATH, UPLOAD_WITHOUT_FACE_NAME)
 
-    #     print(f"Uploading image without face, status code: {response.status_code}")
+        print(f"Uploading image without face, status code: {response.status_code}")
 
-    #     if response.status_code == 200:
-    #         print(f"Upload successful")
-    #     else:
-    #         print(f"Failed to upload image: {response.status_code}")
+        if response.status_code == 200:
+            print(f"Upload successful")
+        else:
+            print(f"Failed to upload image: {response.status_code}")
     
 
     # @task

@@ -5,6 +5,7 @@ from sqlmodel import Field, Session, SQLModel, create_engine, select
 from database import Image, ImageUpload, create_db_and_tables, get_session
 from face_detection import face_detect
 import base64
+from sqlalchemy.exc import SQLAlchemyError
 
 import shutil
 
@@ -13,6 +14,7 @@ app = FastAPI()
 @app.on_event("startup")
 def on_startup():
     create_db_and_tables()
+    print(f"Worker started with PID: {os.getpid()}")
 
 @app.get("/")
 async def root():
@@ -25,17 +27,21 @@ async def upload_image(file: UploadFile = File(...), session: Session = Depends(
 
         image_data = ImageUpload(filename=file.filename, image_data=contents)
 
-        # Check if the image with the same filename already exists
+        # Check if the image `with the same filename already exists
         existing_image = session.exec(select(Image).where(Image.filename == file.filename)).first()
         if existing_image:
             raise HTTPException(status_code=400, detail="Image with this filename already exists")
         
 
         # Store metadata in the database
-        image_record = Image(filename=image_data.filename, image_data=image_data.image_data)
-        session.add(image_record)
-        session.commit() 
-        session.refresh(image_record)
+        try:
+            image_record = Image(filename=image_data.filename, image_data=image_data.image_data)
+            session.add(image_record)
+            session.commit()
+            session.refresh(image_record)
+        except SQLAlchemyError as e:
+            session.rollback()
+            raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
 
         image_data_base64 = base64.b64encode(image_record.image_data).decode('utf-8')
 

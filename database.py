@@ -3,6 +3,7 @@ from pydantic import BaseModel, constr
 from fastapi import Depends, FastAPI, HTTPException, Query
 from sqlmodel import Field, Session, SQLModel, create_engine, select, Column, LargeBinary
 import os
+from sqlalchemy.pool import QueuePool
 
 # Pydantic model
 class ImageUpload(BaseModel):
@@ -18,13 +19,22 @@ class Image(SQLModel, table=True):
 # Get database URL from environment variable or use default
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/python_fastapi")
 
-engine = create_engine(DATABASE_URL)
+engine = create_engine(
+    DATABASE_URL,
+    poolclass=QueuePool,
+    pool_size=20,
+    max_overflow=30,
+    pool_pre_ping=True,
+    pool_timeout=30
+)
 
 def create_db_and_tables():
-    # Drop all tables first (be careful with this in production!)
-    SQLModel.metadata.drop_all(engine)
-    # Create all tables
-    SQLModel.metadata.create_all(engine)
+    try:
+        # Try creating tables without dropping first
+        SQLModel.metadata.create_all(engine)
+    except Exception as e:
+        print(f"Error creating tables: {e}")
+        raise
 
 def get_session():
     with Session(engine) as session:

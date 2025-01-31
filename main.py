@@ -13,7 +13,7 @@ app = FastAPI()
 
 @app.on_event("startup")
 def on_startup():
-    create_db_and_tables()
+    # create_db_and_tables()
     print(f"Worker started with PID: {os.getpid()}")
 
 @app.get("/")
@@ -36,11 +36,11 @@ async def upload_image(file: UploadFile = File(...), session: Session = Depends(
         # Store metadata in the database
         try:
             image_record = Image(filename=image_data.filename, image_data=image_data.image_data)
-            session.add(image_record)
-            session.commit()
-            session.refresh(image_record)
+            await session.add(image_record)
+            await session.commit()
+            await session.refresh(image_record)
         except SQLAlchemyError as e:
-            session.rollback()
+            await session.rollback()
             raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
 
         image_data_base64 = base64.b64encode(image_record.image_data).decode('utf-8')

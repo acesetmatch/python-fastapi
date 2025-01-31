@@ -1,7 +1,8 @@
 from typing import Annotated
 from pydantic import BaseModel, constr
 from fastapi import Depends, FastAPI, HTTPException, Query
-from sqlmodel import Field, Session, SQLModel, create_engine, select, Column, LargeBinary
+from sqlmodel import Field, SQLModel, select, Column, LargeBinary
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 import os
 from sqlalchemy.pool import QueuePool
 
@@ -17,11 +18,10 @@ class Image(SQLModel, table=True):
     image_data: bytes = Field(sa_column=Column(LargeBinary))
 
 # Get database URL from environment variable or use default
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/python_fastapi")
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/python_fastapi")
 
-engine = create_engine(
+engine = create_async_engine(
     DATABASE_URL,
-    poolclass=QueuePool,
     pool_size=20,
     max_overflow=30,
     pool_pre_ping=True,
@@ -36,8 +36,8 @@ def create_db_and_tables():
         print(f"Error creating tables: {e}")
         raise
 
-def get_session():
-    with Session(engine) as session:
+async def get_session():
+    async with AsyncSession(engine) as session:
         yield session
 
-SessionDep = Annotated[Session, Depends(get_session)]
+SessionDep = Annotated[AsyncSession, Depends(get_session)]

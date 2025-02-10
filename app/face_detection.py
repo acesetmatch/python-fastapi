@@ -2,7 +2,9 @@ import cv2
 import numpy as np;
 import base64
 import matplotlib.pyplot as plt
+from app.celery_init import celery 
 
+@celery.task(name="face_detect")  # Define Celery task
 def face_detect(image_data: bytes):
     # Convert the image data to a NumPy array and load it with OpenCV
     np_img = np.frombuffer(image_data, np.uint8)

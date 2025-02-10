@@ -4,8 +4,8 @@ from locust import HttpUser, task, between
 import base64
 
 # Path to your test images
-IMAGE_WITH_FACE_PATH = "test_with_face.png"
-IMAGE_WITHOUT_FACE_PATH = "test_without_face.png"
+IMAGE_WITH_FACE_PATH = "images/test_with_face.png"
+IMAGE_WITHOUT_FACE_PATH = "images/test_without_face.png"
 
 UPLOAD_WITH_FACE_NAME="upload with face"
 UPLOAD_WITHOUT_FACE_NAME="upload without face"

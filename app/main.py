@@ -2,8 +2,8 @@ from typing import Annotated
 import os
 from fastapi import FastAPI, HTTPException, File, UploadFile, Depends
 from sqlmodel import Field, Session, SQLModel, create_engine, select
-from database import Image, ImageUpload, create_db_and_tables, get_session
-from face_detection import face_detect
+from app.database import Image, ImageUpload, create_db_and_tables, get_session
+from app.face_detection import face_detect
 import base64
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -45,9 +45,9 @@ async def upload_image(file: UploadFile = File(...), session: Session = Depends(
 
         image_data_base64 = base64.b64encode(image_record.image_data).decode('utf-8')
 
-        image_data_bounding_box = face_detect(image_record.image_data)
+        image_data_bounding_box = face_detect.apply_async(args=[image_record.image_data]).get()
 
-        return {"id": image_record.id, "filename": image_record.filename, "image_data": image_data_base64, "image_data_bounding_box": image_data_bounding_box}
+        return {"status": "success", "id": image_record.id, "filename": image_record.filename, "image_data": image_data_base64, "image_data_bounding_box": image_data_bounding_box, "message": "Image uploaded"}
 
     except Exception as e:
         return {"message": "There was an error uploading the file", "error": str(e)}

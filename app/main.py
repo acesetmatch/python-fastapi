@@ -2,18 +2,21 @@ from typing import Annotated
 import os
 from fastapi import FastAPI, HTTPException, File, UploadFile, Depends
 from sqlmodel import Field, Session, SQLModel, create_engine, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import Image, ImageUpload, create_db_and_tables, get_session
 from app.face_detection import face_detect
 import base64
 from sqlalchemy.exc import SQLAlchemyError
+from celery.result import AsyncResult
+
 
 import shutil
 
 app = FastAPI()
 
 @app.on_event("startup")
-def on_startup():
-    # create_db_and_tables()
+async def on_startup():
+    await create_db_and_tables()
     print(f"Worker started with PID: {os.getpid()}")
 
 @app.get("/")
@@ -21,14 +24,17 @@ async def root():
     return {"message": "Hello World"}
 
 @app.post("/upload/")
-async def upload_image(file: UploadFile = File(...), session: Session = Depends(get_session)):
+async def upload_image(file: UploadFile = File(...), session: AsyncSession = Depends(get_session)):
     try:
         contents = await file.read()
 
         image_data = ImageUpload(filename=file.filename, image_data=contents)
 
         # Check if the image `with the same filename already exists
-        existing_image = session.exec(select(Image).where(Image.filename == file.filename)).first()
+        existing_image = await session.execute(select(Image).where(Image.filename == file.filename))
+        existing_image = existing_image.scalars().first()
+
+        print("existing image: ", existing_image)
         if existing_image:
             raise HTTPException(status_code=400, detail="Image with this filename already exists")
         
@@ -45,14 +51,25 @@ async def upload_image(file: UploadFile = File(...), session: Session = Depends(
 
         image_data_base64 = base64.b64encode(image_record.image_data).decode('utf-8')
 
-        image_data_bounding_box = face_detect.apply_async(args=[image_record.image_data]).get()
+        result = face_detect.delay(image_record.image_data)
 
-        return {"status": "success", "id": image_record.id, "filename": image_record.filename, "image_data": image_data_base64, "image_data_bounding_box": image_data_bounding_box, "message": "Image uploaded"}
+        return {"task_id": result.id} # returns task id so client can poll for result later
+
+        # image_data_bounding_box = face_detect.apply_async(args=[image_record.image_data]).get()
+
+        # return {"status": "success", "id": image_record.id, "filename": image_record.filename, "image_data": image_data_base64, "image_data_bounding_box": image_data_bounding_box, "message": "Image uploaded"}
 
     except Exception as e:
         return {"message": "There was an error uploading the file", "error": str(e)}
     finally:
         file.file.close()
+
+@app.post("/upload/results/{task_id}")
+async def get_face_detection_result(task_id: str):
+    result = AsyncResult(task_id)
+    if result.ready():
+        print("upload results: ", result.get())
+        return {"status": "completed", "image": result.get()}
 
 @app.get("/image/{filename}")
 async def get_image():

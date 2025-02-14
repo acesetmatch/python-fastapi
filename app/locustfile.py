@@ -4,8 +4,8 @@ from locust import HttpUser, task, between
 import base64
 
 # Path to your test images
-IMAGE_WITH_FACE_PATH = "images/test_with_face.png"
-IMAGE_WITHOUT_FACE_PATH = "images/test_without_face.png"
+IMAGE_WITH_FACE_PATH = "app/images/test_with_face.png"
+IMAGE_WITHOUT_FACE_PATH = "app/images/test_without_face.png"
 
 UPLOAD_WITH_FACE_NAME="upload with face"
 UPLOAD_WITHOUT_FACE_NAME="upload without face"
@@ -32,29 +32,43 @@ class APILoadTest(HttpUser):
             f.close()
         return response
     
+    def get_face_detection_result(self, task_id):
+            response = self.client.get("/upload/results/{task_id}")
+            print(f"get face detection result, response: {response.json()}")
+
+                                    
+    
     @task
     def test_root_endpoint(self):
         self.client.get("/")
 
     @task # execute this task with a weight of 1.
-    def test_upload_image_endpoint_with_face(self):
+    def test_upload_image_endpoint_and_get_status_with_face(self):
         response = self.upload_image(IMAGE_WITH_FACE_PATH, UPLOAD_WITH_FACE_NAME)
 
-        print(f"Uploading image with face, status code: {response.status_code}")
+        # print(f"Uploading image with face, status code: {response.status_code}")
 
         if response.status_code == 200:
-            print(f"Upload successful")
+            task_id = response.json().get("task_id")
+            if (task_id):
+               result = self.get_face_detection_result()
+               print(f"Upload Result: {result}" )
+
         else:
             print(f"Failed to upload image: {response.status_code}")
     
     @task # execute this task with a weight of 1.
-    def test_upload_image_endpoint_without_face(self):
+    def test_upload_image_endpoint__and_get_status_without_face(self):
         response = self.upload_image(IMAGE_WITHOUT_FACE_PATH, UPLOAD_WITHOUT_FACE_NAME)
 
-        print(f"Uploading image without face, status code: {response.status_code}")
+        # print(f"Uploading image without face, status code: {response.status_code}")
 
         if response.status_code == 200:
-            print(f"Upload successful")
+            print("response.json() ", response.json())
+            task_id = response.json().get("task_id")
+            if (task_id):
+                result = self.get_face_detection_result()
+                print(f"Upload Result: {result}" )
         else:
             print(f"Failed to upload image: {response.status_code}")
     

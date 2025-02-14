@@ -3,6 +3,7 @@ from pydantic import BaseModel, constr
 from fastapi import Depends, FastAPI, HTTPException, Query
 from sqlmodel import Field, SQLModel, select, Column, LargeBinary
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+from sqlalchemy.orm import sessionmaker
 import os
 from sqlalchemy.pool import QueuePool
 
@@ -27,6 +28,7 @@ engine = create_async_engine(
     pool_pre_ping=True,
     pool_timeout=30
 )
+
 
 def create_db_and_tables():
     try:

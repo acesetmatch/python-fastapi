@@ -3,9 +3,13 @@ import numpy as np;
 import base64
 import matplotlib.pyplot as plt
 from app.celery_init import celery 
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 @celery.task(name="face_detect")  # Define Celery task
-def face_detect(image_data: bytes):
+def face_detect(image_data: bytes):    
     # Convert the image data to a NumPy array and load it with OpenCV
     np_img = np.frombuffer(image_data, np.uint8)
     img = cv2.imdecode(np_img, cv2.IMREAD_COLOR)
